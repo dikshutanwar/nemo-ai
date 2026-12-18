@@ -2,11 +2,15 @@ import Anthropic from '@anthropic-ai/sdk';
 import { extractText, getDocumentProxy } from 'unpdf';
 import { categorize } from './categorize.js';
 import { EXPENSE_CATEGORIES, INCOME_SOURCES } from './constants.js';
+import { extractWithGemini, GEMINI_MODEL } from './gemini.js';
 
 export class StatementError extends Error {}
 
-export const aiEnabled = () => !!process.env.ANTHROPIC_API_KEY;
 export const AI_MODEL = process.env.AI_MODEL || 'claude-opus-5-5';
+/** 'claude' if an Anthropic key is set, else 'gemini' if a Gemini key is, else null (offline). */
+export const aiProvider = () => (process.env.ANTHROPIC_API_KEY ? 'claude' : process.env.GEMINI_API_KEY ? 'gemini' : null);
+export const aiEnabled = () => !!aiProvider();
+export const aiModelName = () => ({ claude: AI_MODEL, gemini: GEMINI_MODEL })[aiProvider()] ?? null;
 
 /** Opens the PDF and returns its text. Throws a user-facing StatementError on bad files. */
 export async function readPdf(buffer) {
@@ -186,7 +190,7 @@ export async function processStatement(buffer) {
   let method;
   if (aiEnabled()) {
     try {
-      result = await extractWithClaude(buffer);
+      result = aiProvider() === 'claude' ? await extractWithClaude(buffer) : await extractWithGemini(buffer, INSTRUCTIONS, SCHEMA);
       method = 'ai';
     } catch (err) {
       if (err instanceof StatementError) throw err;

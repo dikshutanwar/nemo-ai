@@ -8,14 +8,14 @@ import profileRoutes from './routes/profile.js';
 import financeRoutes from './routes/finance.js';
 import statementRoutes from './routes/statements.js';
 import chatRoutes from './routes/chat.js';
-import { aiEnabled, AI_MODEL } from './lib/statement.js';
+import { aiModelName } from './lib/statement.js';
 
 const app = express();
 app.use(cors());
 app.use(express.json({ limit: '1mb' }));
 app.use(morgan('dev'));
 
-app.get('/health', (_req, res) => res.json({ ok: true, service: 'nemo-api', ai: aiEnabled() ? AI_MODEL : null }));
+app.get('/health', (_req, res) => res.json({ ok: true, service: 'nemo-api', ai: aiModelName() }));
 app.use('/auth', authRoutes);
 app.use('/profile', requireAuth, profileRoutes);
 app.use('/finance', requireAuth, financeRoutes);

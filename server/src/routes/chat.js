@@ -2,8 +2,9 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { Conversation } from '../models/index.js';
 import { ah, HttpError, validId } from '../lib/http.js';
-import { aiEnabled } from '../lib/statement.js';
-import { askClaude, ChatError, historyFromMessages } from '../lib/nemoAI.js';
+import { aiEnabled, aiProvider } from '../lib/statement.js';
+import { askClaude, ChatError, historyFromMessages, parseMood, SYSTEM } from '../lib/nemoAI.js';
+import { askGemini } from '../lib/gemini.js';
 import { askLocal } from '../lib/nemoLocal.js';
 import { buildSummary, monthKey } from '../lib/finance.js';
 
@@ -30,7 +31,21 @@ async function converse(convo, userId, content) {
   if (convo.title === 'New chat') convo.title = titleFrom(content);
 
   let reply;
-  if (aiEnabled()) {
+  if (aiProvider() === 'gemini') {
+    try {
+      const out = await askGemini({ system: SYSTEM, userId, history: convo.messages.slice(0, -1).slice(-20), userText: content, today: now.toISOString().slice(0, 10), month: monthKey() });
+      if (out.blocked) reply = { mood: 'worried', text: "Sorry, I can't help with that one. Ask me anything about your money, budget or goals!" };
+      else if (out.tooManySteps) throw new HttpError(502, 'That took too many steps. Could you ask in a simpler way?');
+      else reply = parseMood(out.text || "Hmm, I'm not sure. Could you rephrase that?");
+      convo.context = { ...convo.context, apiSynced: -1 };
+    } catch (e) {
+      if (e instanceof HttpError) throw e;
+      console.error('[chat] Gemini error, answering offline:', e.message);
+      const local = await askLocal({ userId, userText: content, context: convo.context });
+      reply = { mood: local.mood, text: local.text };
+      convo.context = { ...local.context, apiSynced: -1 };
+    }
+  } else if (aiEnabled()) {
     // Replay the exact stored API history; rebuild from text if it is out of
     // sync (e.g. some turns were answered offline).
     const synced = convo.context?.apiSynced === convo.messages.length - 1;
