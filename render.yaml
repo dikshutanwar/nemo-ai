@@ -1,0 +1,20 @@
+# Render Blueprint for the Nemo API (free web service).
+# Dashboard -> New -> Blueprint -> pick this repo. Then fill the two secrets.
+services:
+  - type: web
+    name: nemo-api
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: MONGODB_URI        # MongoDB Atlas connection string
+        sync: false
+      - key: ANTHROPIC_API_KEY  # optional: without it Nemo uses its offline brain
+        sync: false
