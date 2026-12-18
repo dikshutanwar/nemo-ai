@@ -80,7 +80,7 @@ Set `ANTHROPIC_API_KEY` in `server/.env` to turn on Claude (`claude-opus-5-5`) f
    2. In Render, choose **New, then Blueprint**, and pick the repo. Render reads `render.yaml`.
    3. Set `MONGODB_URI`, and `ANTHROPIC_API_KEY` if you have one.
 3. **Check the API.** Open `https://<your-service>.onrender.com/health`. It should return `{"ok":true,...}`.
-4. **Point the app at the API.** If your URL is not `https://nemo-api.onrender.com`, update `EXPO_PUBLIC_API_URL` in `app/eas.json`.
+4. **Point the app at the API.** The live API is `https://nemo-api-jpzd.onrender.com`; if you deploy your own, update `EXPO_PUBLIC_API_URL` in `app/eas.json`.
 
 The free Render tier sleeps when idle. The app pings `/health` during the splash so the first screen loads faster.
 
