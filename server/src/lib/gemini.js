@@ -3,7 +3,7 @@ import { TOOLS, runTool } from './chatTools.js';
 // Google Gemini (free tier) as an alternative AI provider, used when
 // GEMINI_API_KEY is set and no Anthropic key is. Plain REST, no SDK.
 
-export const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-flash-latest';
+export const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-flash-lite-latest';
 const BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 const MAX_TOOL_ROUNDS = 6;
 
@@ -11,24 +11,24 @@ export class GeminiError extends Error {
   constructor(message, status) { super(message); this.status = status; }
 }
 
-const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || 'gemini-flash-lite-latest';
+const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || 'gemini-flash-latest';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** Calls Gemini; on overload (429/5xx) retries once, then tries the lighter fallback model. */
+/** Calls Gemini; on overload or timeout retries once, then tries the fallback model. */
 export async function generate(body, opts = {}) {
   const attempts = [GEMINI_MODEL, GEMINI_MODEL, FALLBACK_MODEL];
   for (let i = 0; ; i++) {
     try {
       return await generateOnce(attempts[i], body, opts);
     } catch (e) {
-      const retryable = e.status === 429 || e.status >= 500;
+      const retryable = e.status === 429 || e.status >= 500 || e.name === 'TimeoutError';
       if (!retryable || i === attempts.length - 1) throw e;
       if (i === 0) await sleep(1200);
     }
   }
 }
 
-async function generateOnce(model, body, { timeoutMs = 60000 } = {}) {
+async function generateOnce(model, body, { timeoutMs = 25000 } = {}) {
   const res = await fetch(`${BASE}/${model}:generateContent`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
